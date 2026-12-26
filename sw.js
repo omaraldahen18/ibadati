@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ibadati-shell-v2';
+const CACHE_NAME = 'ibadati-shell-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './js/i18n.js',
   './js/prayer.js',
   './js/store.js',
+  './js/supabase-sync.js',
   './js/quran-meta.js',
   './js/quran.js',
   './js/app.js',
@@ -36,9 +37,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // External fonts: cache-first for fast rendering
+  // External fonts + pinned Supabase client: cache-first for fast/offline rendering.
+  // Supabase API/auth requests are never cached (different host, handled below).
   if (url.origin !== location.origin) {
-    if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+    const isFont = url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com');
+    const isSupabaseClient = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('@supabase/supabase-js');
+    if (isFont || isSupabaseClient) {
       event.respondWith(
         caches.match(req).then((cached) =>
           cached || fetch(req).then((res) => {

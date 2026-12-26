@@ -1133,13 +1133,7 @@
           </div>
           <input id="setDisplayName" class="input" type="text" maxlength="40" value="${esc(s.name)}" placeholder="${esc(t('namePlaceholder'))}">
         </div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-label">${esc(t('syncStatusLabel'))}</div>
-            <div class="setting-desc">${esc(t('syncStatusLocal'))}</div>
-          </div>
-          <span class="badge badge-success">✓</span>
-        </div>
+        <div id="supabaseAccount"></div>
         <div class="setting-row vertical">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-soft btn-sm" id="exportBackupBtn">${IC.download}<span>${esc(t('backupExport'))}</span></button>
@@ -1292,6 +1286,9 @@
         <button type="button" class="btn btn-primary btn-sm" id="showInstallGuideBtn">${IC.phone}<span>${esc(t('showGuideBtn'))}</span></button>
       </div>
     `;
+
+    // Supabase account & cross-device sync (optional; local-only until configured)
+    window.SupabaseSync?.mount($('#supabaseAccount'), { t, esc, lang: l, toast: showToast });
 
     // Bind Settings Events
     $('#setDisplayName')?.addEventListener('input', (e) => {
@@ -1543,6 +1540,17 @@
       resizeTimer = setTimeout(() => {
         if (activeTab === 'quran') renderQuran();
       }, 180);
+    });
+
+    // When newer cloud data arrives, refresh theme, times and the open tab
+    window.addEventListener('ibadati:cloud-applied', () => {
+      currentQuranPage = window.Store.settings.lastPage || 1;
+      applyThemeAndLang();
+      loadPrayerTimesSync();
+      if (activeTab === 'home') renderHome();
+      else if (activeTab === 'quran') renderQuran();
+      else if (activeTab === 'history') renderHistory();
+      else if (activeTab === 'settings') renderSettings();
     });
 
     // Start live prayer countdown + auto refresh check

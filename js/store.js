@@ -74,24 +74,28 @@ window.HABIT_SUGGESTIONS = [
     };
   }
 
+  function normalizeState(parsed) {
+    const base = defaultState();
+    const d = parsed && typeof parsed === 'object' ? parsed : {};
+    return {
+      settings: {
+        ...base.settings,
+        ...(d.settings || {}),
+        offsets: { ...base.settings.offsets, ...(d.settings?.offsets || {}) }
+      },
+      habits: Array.isArray(d.habits) ? d.habits : base.habits,
+      habit_logs: d.habit_logs && typeof d.habit_logs === 'object' ? d.habit_logs : {},
+      bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : [],
+      recitation_sessions: Array.isArray(d.recitation_sessions) ? d.recitation_sessions : [],
+      prayer_cache: d.prayer_cache && typeof d.prayer_cache === 'object' ? d.prayer_cache : {}
+    };
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      const base = defaultState();
-      return {
-        settings: {
-          ...base.settings,
-          ...(parsed.settings || {}),
-          offsets: { ...base.settings.offsets, ...(parsed.settings?.offsets || {}) }
-        },
-        habits: Array.isArray(parsed.habits) ? parsed.habits : base.habits,
-        habit_logs: parsed.habit_logs && typeof parsed.habit_logs === 'object' ? parsed.habit_logs : {},
-        bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
-        recitation_sessions: Array.isArray(parsed.recitation_sessions) ? parsed.recitation_sessions : [],
-        prayer_cache: parsed.prayer_cache && typeof parsed.prayer_cache === 'object' ? parsed.prayer_cache : {}
-      };
+      return normalizeState(JSON.parse(raw));
     } catch {
       return defaultState();
     }
@@ -99,11 +103,15 @@ window.HABIT_SUGGESTIONS = [
 
   let state = load();
 
-  function persist() {
+  function persist(notify = true) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.warn('Storage full/failed:', e);
+    }
+    if (notify) {
+      // تستمع وحدة Supabase لهذا الحدث لختم وقت التغيير وجدولة الرفع.
+      window.dispatchEvent(new CustomEvent('ibadati:state-changed'));
     }
   }
 
@@ -292,6 +300,20 @@ window.HABIT_SUGGESTIONS = [
       return state.prayer_cache[key] || null;
     },
 
+    // نسخة عميقة من كامل الحالة للمزامنة السحابية
+    exportState() {
+      return JSON.parse(JSON.stringify(state));
+    },
+
+    // استبدال الحالة ببيانات قادمة من السحابة دون إطلاق حدث تغيير محلي
+    replaceState(data) {
+      if (!data || typeof data !== 'object' || !data.settings) {
+        throw new Error('Invalid state');
+      }
+      state = normalizeState(data);
+      persist(false);
+    },
+
     exportBackup() {
       return JSON.stringify({ app: 'ibadati', version: 1, exportedAt: new Date().toISOString(), data: state }, null, 2);
     },
@@ -302,19 +324,7 @@ window.HABIT_SUGGESTIONS = [
       if (!d || typeof d !== 'object' || !d.settings) {
         throw new Error('Invalid backup');
       }
-      const base = defaultState();
-      state = {
-        settings: {
-          ...base.settings,
-          ...d.settings,
-          offsets: { ...base.settings.offsets, ...(d.settings.offsets || {}) }
-        },
-        habits: Array.isArray(d.habits) ? d.habits : base.habits,
-        habit_logs: d.habit_logs && typeof d.habit_logs === 'object' ? d.habit_logs : {},
-        bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : [],
-        recitation_sessions: Array.isArray(d.recitation_sessions) ? d.recitation_sessions : [],
-        prayer_cache: d.prayer_cache && typeof d.prayer_cache === 'object' ? d.prayer_cache : {}
-      };
+      state = normalizeState(d);
       persist();
     }
   };

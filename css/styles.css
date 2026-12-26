@@ -1606,6 +1606,63 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   margin-top: 2px;
 }
 
+/* Supabase account & sync */
+.account-sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-sync-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn-link {
+  background: transparent;
+  color: var(--primary);
+  padding-inline: 4px;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sync-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sync-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.sync-status-dot.is-synced { background: #1E9E6A; }
+.sync-status-dot.is-syncing { background: #D97706; animation: syncPulse 1s ease-in-out infinite; }
+.sync-status-dot.is-error { background: #C0392B; }
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 /* Toggle Switch */
 .switch {
   position: relative;
