@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="emerald" data-mode="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>عبادتي — متابعة العبادات والقرآن الكريم</title>
+  <meta name="description" content="تطبيق إسلامي شخصي لمتابعة مواقيت الصلاة والعبادات اليومية وقراءة القرآن الكريم بالرسم العثماني والتسميع والحفظ.">
+
+  <!-- PWA & iOS Home Screen Meta -->
+  <meta name="theme-color" content="#0B6B52" id="metaThemeColor">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="عبادتي">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png">
+
+  <!-- Fonts: IBM Plex Sans Arabic (UI) & Amiri Quran (Uthmani Mushaf) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./css/styles.css?v=2">
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main id="appShell" class="app-shell">
+    <!-- Tab 1: Home -->
+    <section id="tab-home" class="tab-panel active" aria-label="الرئيسية"></section>
+
+    <!-- Tab 2: Quran -->
+    <section id="tab-quran" class="tab-panel" aria-label="القرآن الكريم"></section>
+
+    <!-- Tab 3: History -->
+    <section id="tab-history" class="tab-panel" aria-label="سجلّي"></section>
+
+    <!-- Tab 4: Settings -->
+    <section id="tab-settings" class="tab-panel" aria-label="الإعدادات"></section>
+  </main>
+
+  <!-- Fixed Bottom Tab Bar (iOS style) -->
+  <nav class="tabbar" aria-label="التنقل الرئيسي">
+    <div class="tabbar-inner">
+      <button type="button" class="tab-btn active" data-tab="home" id="navBtnHome">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+        </svg>
+        <span data-i18n="navHome">الرئيسية</span>
+      </button>
+
+      <button type="button" class="tab-btn" data-tab="quran" id="navBtnQuran">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 20.5z"></path>
+          <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h6A2.5 2.5 0 0 1 22 20.5z"></path>
+        </svg>
+        <span data-i18n="navQuran">القرآن</span>
+      </button>
+
+      <button type="button" class="tab-btn" data-tab="history" id="navBtnHistory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="17" rx="3"></rect>
+          <path d="M8 2v4M16 2v4M3 10h18"></path>
+          <path d="m9 15 2 2 4-4"></path>
+        </svg>
+        <span data-i18n="navHistory">سجلّي</span>
+      </button>
+
+      <button type="button" class="tab-btn" data-tab="settings" id="navBtnSettings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span data-i18n="navSettings">الإعدادات</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal / Bottom Sheet Container -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div id="modalSheet" class="modal-sheet"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="./js/i18n.js"></script>
+  <script src="./js/prayer.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/quran-meta.js"></script>
+  <script src="./js/quran.js"></script>
+  <script src="./js/app.js?v=2"></script>
+</body>
+</html>
