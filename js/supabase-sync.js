@@ -12,8 +12,8 @@
    - لا تضع مفتاح service_role هنا أبداً؛ فهو مفتاح سري يتجاوز RLS.
    ========================================================================== */
 
-const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const SUPABASE_URL = 'https://agvothtemgysztvodngx.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_h89LU95DjzK4DwLN6DXetA_-3qxRoL4';
 
 (function () {
   const META_LOCAL_UPDATED_AT = 'ibadati_local_updated_at';
