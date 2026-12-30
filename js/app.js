@@ -99,6 +99,8 @@
     return window.PrayerEngine.getTimesOffline(date, s);
   }
 
+  const isAndroidApp = () => !!window.AndroidBridge;
+
   // Push everything the Android home-screen widgets need to native storage.
   // No-op on the web (no AndroidBridge), so the PWA keeps working as before.
   let widgetPushTimer = null;
@@ -1316,7 +1318,7 @@
         </div>
         <div class="setting-row vertical">
           <button type="button" class="btn btn-soft btn-sm" id="testNotifBtn" style="align-self:flex-start;">${IC.bell}<span>${esc(t('notifTestBtn'))}</span></button>
-          <div class="honest-note" style="margin-top:4px;">${IC.info}<span>${esc(t('notifHonestNote'))}</span></div>
+          <div class="honest-note" style="margin-top:4px;">${IC.info}<span>${esc(t(isAndroidApp() ? 'notifHonestNoteAndroid' : 'notifHonestNote'))}</span></div>
         </div>
       </div>
 
@@ -1344,7 +1346,8 @@
         </div>
       </div>
 
-      <!-- Add to iPhone Home Screen -->
+      ${isAndroidApp() ? '' : `
+      <!-- Add to iPhone Home Screen (web only; removed in Android app) -->
       <div class="settings-group-title">${esc(t('grpInstall'))}</div>
       <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div style="flex:1;min-width:200px;">
@@ -1352,7 +1355,7 @@
           <p style="margin:0;font-size:0.8rem;color:var(--text-secondary);">${esc(t('installCardDesc'))}</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="showInstallGuideBtn">${IC.phone}<span>${esc(t('showGuideBtn'))}</span></button>
-      </div>
+      </div>`}
     `;
 
     // Supabase account & cross-device sync (optional; local-only until configured)
