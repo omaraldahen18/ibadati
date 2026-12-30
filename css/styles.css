@@ -2065,3 +2065,33 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--border);
   margin: 12px 0;
 }
+
+/* Per-prayer adhan/iqamah notification customization */
+.notif-prayer {
+  padding: 10px 11px;
+  background: var(--surface-muted);
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.notif-prayer-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+}
+.notif-prayer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.notif-prayer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.notif-prayer-row.disabled .stepper { opacity: 0.4; pointer-events: none; }
+.notif-min-label { min-width: 74px; text-align: center; font-size: 0.8rem; }

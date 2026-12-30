@@ -124,6 +124,11 @@
         city: getCityDisplay(),
         lang: s.lang || 'ar',
         iqamah: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, ...(s.iqamah || {}) },
+        notifications: {
+          enabled: !!s.notificationsEnabled,
+          lang: s.lang || 'ar',
+          perPrayer: s.prayerNotifications || {}
+        },
         progress: { done: stats.done, total: stats.total, pct: stats.pct, streak: window.Store.getStreak() },
         lastPage: s.lastPage || 1,
         hijri: hijri(now),
@@ -189,18 +194,42 @@
       chip.classList.toggle('next', chip.dataset.prayerKey === next.key);
     });
 
-    // In-app prayer alerts (if enabled)
+    // Prayer alerts. On Android the native scheduler owns them (AlarmManager,
+    // fires even with the app closed), so JS must not duplicate them here.
+    // On the web, per-prayer adhan + iqamah alerts fire while the page is open.
     const s = window.Store.settings;
-    if (s.notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
-      const alertMin = Math.max(0, Number(s.notifyBeforeMin) || 0);
-      if (!next.isTomorrow && Math.floor(next.diffSecs / 60) === alertMin && next.diffSecs % 60 < 2) {
-        const nk = `${todayKey}_${next.key}_${alertMin}`;
-        if (lastNotifiedKey !== nk) {
+    if (!isAndroidApp() && s.notificationsEnabled
+        && 'Notification' in window && Notification.permission === 'granted') {
+      const per = s.prayerNotifications || {};
+      const iq = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, ...(s.iqamah || {}) };
+      for (const pk of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+        const cfg = per[pk] || {};
+        const adhanMins = todayTimes[pk];
+        if (typeof adhanMins !== 'number') continue;
+        const events = [
+          { kind: 'adhan', enabled: cfg.adhanEnabled !== false,
+            before: Math.max(0, Math.min(60, Number(cfg.adhanBeforeMin) || 0)),
+            atMins: adhanMins },
+          { kind: 'iqamah', enabled: cfg.iqamahEnabled !== false,
+            before: Math.max(0, Math.min(60, Number(cfg.iqamahBeforeMin) || 0)),
+            atMins: adhanMins + (Number(iq[pk]) || 0) }
+        ];
+        for (const ev of events) {
+          if (!ev.enabled) continue;
+          const fire = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
+            Math.floor((ev.atMins - ev.before) / 60), (ev.atMins - ev.before) % 60, 0);
+          if (Math.abs(now - fire) >= 2000) continue;
+          const nk = `${todayKey}_${pk}_${ev.kind}_${ev.before}`;
+          if (lastNotifiedKey === nk) continue;
           lastNotifiedKey = nk;
-          const pName = t(next.key);
+          const pName = t(pk);
           const body = lang() === 'ar'
-            ? (alertMin > 0 ? `بقي ${alertMin} دقيقة على أذان ${pName}` : `حان الآن وقت أذان ${pName}`)
-            : (alertMin > 0 ? `${alertMin} min until ${pName} prayer` : `It is now time for ${pName} prayer`);
+            ? (ev.kind === 'adhan'
+              ? (ev.before > 0 ? `${pName} بعد ${ev.before} دقيقة` : `حان وقت أذان ${pName}`)
+              : (ev.before > 0 ? `إقامة ${pName} بعد ${ev.before} دقائق` : `حان وقت إقامة ${pName}`))
+            : (ev.kind === 'adhan'
+              ? (ev.before > 0 ? `${pName} in ${ev.before} min` : `It is time for ${pName} adhan`)
+              : (ev.before > 0 ? `${pName} iqamah in ${ev.before} min` : `It is time for ${pName} iqamah`));
           try {
             new Notification(t('appName'), { body, icon: './icons/icon-192.png' });
           } catch { /* ignore */ }
@@ -1308,13 +1337,32 @@
           <div class="setting-label">${esc(t('notifEnableLabel'))}</div>
           <button type="button" class="switch ${s.notificationsEnabled ? 'on' : ''}" id="switchNotif" role="switch" aria-checked="${s.notificationsEnabled}"></button>
         </div>
-        <div class="setting-row">
-          <div class="setting-label">${esc(t('notifBeforeLabel'))}</div>
-          <div class="stepper">
-            <button type="button" id="notifMinMinus">−</button>
-            <span class="tabular" style="min-width:60px;">${s.notifyBeforeMin} ${esc(t('minutesWord'))}</span>
-            <button type="button" id="notifMinPlus">+</button>
-          </div>
+        <div class="setting-row vertical">
+          <p class="setting-desc" style="margin:0 0 8px;">${esc(t('notifPerPrayerDesc'))}</p>
+          ${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(pk => {
+            const cfg = (s.prayerNotifications || {})[pk] || {};
+            const row = (kind, labelKey, enabled, before) => `
+              <div class="notif-prayer-row ${enabled ? '' : 'disabled'}">
+                <span>${esc(t(labelKey))}</span>
+                <span class="notif-prayer-controls">
+                  <span class="stepper">
+                    <button type="button" data-notif-step="${pk}:${kind}:-1" aria-label="-">−</button>
+                    <span class="tabular notif-min-label">${before > 0 ? `${esc(t('notifBeforeWord'))} ${before} ${esc(t('minutesWord'))}` : esc(t('notifAtTimeWord'))}</span>
+                    <button type="button" data-notif-step="${pk}:${kind}:1" aria-label="+">+</button>
+                  </span>
+                  <button type="button" class="switch ${enabled ? 'on' : ''}" data-notif-toggle="${pk}:${kind}" role="switch" aria-checked="${!!enabled}"></button>
+                </span>
+              </div>`;
+            return `
+            <div class="notif-prayer">
+              <div class="notif-prayer-name">${esc(t(pk))}</div>
+              ${row('adhan', 'notifAdhanLabel', cfg.adhanEnabled !== false, Number(cfg.adhanBeforeMin) || 0)}
+              ${row('iqamah', 'notifIqamahLabel', cfg.iqamahEnabled !== false, Number(cfg.iqamahBeforeMin) || 0)}
+            </div>`;
+          }).join('')}
+          ${isAndroidApp() && window.AndroidBridge?.exactAlarmStatus?.() === 'denied' ? `
+          <div class="honest-note" style="margin-top:4px;">${IC.info}<span>${esc(t('notifExactAlarmNote'))}</span></div>
+          <button type="button" class="btn btn-soft btn-sm" id="exactAlarmBtn" style="align-self:flex-start;margin-top:6px;">${IC.bell}<span>${esc(t('notifExactAlarmBtn'))}</span></button>` : ''}
         </div>
         <div class="setting-row vertical">
           <button type="button" class="btn btn-soft btn-sm" id="testNotifBtn" style="align-self:flex-start;">${IC.bell}<span>${esc(t('notifTestBtn'))}</span></button>
@@ -1473,13 +1521,34 @@
       renderSettings();
     });
 
-    $('#notifMinMinus')?.addEventListener('click', () => {
-      window.Store.updateSettings({ notifyBeforeMin: Math.max(0, (window.Store.settings.notifyBeforeMin || 0) - 5) });
+    const patchPrayerNotif = (pk, kind, patch) => {
+      const cur = JSON.parse(JSON.stringify(window.Store.settings.prayerNotifications || {}));
+      cur[pk] = { adhanEnabled: true, adhanBeforeMin: 10, iqamahEnabled: true, iqamahBeforeMin: 0, ...(cur[pk] || {}) };
+      Object.assign(cur[pk], patch);
+      window.Store.updateSettings({ prayerNotifications: cur });
       renderSettings();
-    });
-    $('#notifMinPlus')?.addEventListener('click', () => {
-      window.Store.updateSettings({ notifyBeforeMin: Math.min(60, (window.Store.settings.notifyBeforeMin || 0) + 5) });
-      renderSettings();
+    };
+    $$('[data-notif-toggle]').forEach(btn => btn.addEventListener('click', async () => {
+      const [pk, kind] = btn.dataset.notifToggle.split(':');
+      const cfg = (window.Store.settings.prayerNotifications || {})[pk] || {};
+      const field = kind === 'adhan' ? 'adhanEnabled' : 'iqamahEnabled';
+      const nextVal = cfg[field] === false;
+      if (nextVal && !window.Store.settings.notificationsEnabled && 'Notification' in window) {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { showToast(t('notifDenied')); return; }
+        window.Store.updateSettings({ notificationsEnabled: true });
+      }
+      patchPrayerNotif(pk, kind, { [field]: nextVal });
+    }));
+    $$('[data-notif-step]').forEach(btn => btn.addEventListener('click', () => {
+      const [pk, kind, d] = btn.dataset.notifStep.split(':');
+      const cfg = (window.Store.settings.prayerNotifications || {})[pk] || {};
+      const field = kind === 'adhan' ? 'adhanBeforeMin' : 'iqamahBeforeMin';
+      const next = Math.max(0, Math.min(60, (Number(cfg[field]) || 0) + Number(d)));
+      patchPrayerNotif(pk, kind, { [field]: next });
+    }));
+    $('#exactAlarmBtn')?.addEventListener('click', () => {
+      try { window.AndroidBridge?.openExactAlarmSettings?.(); } catch { /* ignore */ }
     });
 
     $('#testNotifBtn')?.addEventListener('click', async () => {

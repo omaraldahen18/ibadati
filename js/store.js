@@ -34,6 +34,28 @@ window.HABIT_SUGGESTIONS = [
 
 (function () {
   const STORAGE_KEY = 'ibadati_app_state_v1';
+  const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  const clampMin = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(60, Math.round(n))) : fallback;
+  };
+  // تنبيه مستقل لكل صلاة: أذان وإقامة، لكل منهما تفعيل ودقائق قبل الموعد.
+  // الترحيل: دقائق التنبيه العام القديم تصبح قيمة الأذان لكل صلاة،
+  // والإقامة مفعّلة افتراضياً عند وقتها (0 دقيقة قبلها).
+  function normalizePrayerNotifications(raw, legacyBeforeMin) {
+    const legacy = clampMin(legacyBeforeMin, 10);
+    const out = {};
+    for (const k of PRAYER_KEYS) {
+      const r = raw && typeof raw === 'object' ? raw[k] : null;
+      out[k] = {
+        adhanEnabled: r?.adhanEnabled !== false,
+        adhanBeforeMin: clampMin(r?.adhanBeforeMin, legacy),
+        iqamahEnabled: r?.iqamahEnabled !== false,
+        iqamahBeforeMin: clampMin(r?.iqamahBeforeMin, 0)
+      };
+    }
+    return out;
+  }
 
   function defaultState() {
     return {
@@ -54,6 +76,7 @@ window.HABIT_SUGGESTIONS = [
         showSunrise: true,
         notificationsEnabled: false,
         notifyBeforeMin: 10,
+        prayerNotifications: normalizePrayerNotifications(null, 10),
         quranFontSize: 30,
         twoPageSpread: true,
         lastPage: 1
@@ -90,12 +113,22 @@ window.HABIT_SUGGESTIONS = [
         if (e && ((e.count || 0) > 0 || e.completed)) day[id] = { completed: true, count: 1 };
       }
     }
+    const rawSettings = d.settings && typeof d.settings === 'object' ? d.settings : {};
+    const iqamah = {};
+    for (const k of PRAYER_KEYS) {
+      const n = Number(rawSettings.iqamah?.[k]);
+      iqamah[k] = Number.isFinite(n)
+        ? Math.max(0, Math.min(90, Math.round(n)))
+        : base.settings.iqamah[k];
+    }
     return {
       settings: {
         ...base.settings,
-        ...(d.settings || {}),
-        offsets: { ...base.settings.offsets, ...(d.settings?.offsets || {}) },
-        iqamah: { ...base.settings.iqamah, ...(d.settings?.iqamah || {}) }
+        ...rawSettings,
+        offsets: { ...base.settings.offsets, ...(rawSettings.offsets || {}) },
+        iqamah,
+        prayerNotifications: normalizePrayerNotifications(
+          rawSettings.prayerNotifications, rawSettings.notifyBeforeMin)
       },
       habits,
       habit_logs: habitLogs,
