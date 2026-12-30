@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ibadati-shell-v4';
+const CACHE_NAME = 'ibadati-shell-v5';
 const ASSETS = [
   './',
   './index.html',

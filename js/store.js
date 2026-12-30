@@ -13,8 +13,8 @@ window.FIXED_PRAYERS = [
 ];
 
 window.HABIT_SUGGESTIONS = [
-  { id: 'sug_morning', ar: 'أذكار الصباح', en: 'Morning Adhkar', target: 3 },
-  { id: 'sug_evening', ar: 'أذكار المساء', en: 'Evening Adhkar', target: 3 },
+  { id: 'sug_morning', ar: 'أذكار الصباح', en: 'Morning Adhkar', target: 1 },
+  { id: 'sug_evening', ar: 'أذكار المساء', en: 'Evening Adhkar', target: 1 },
   { id: 'sug_sleep', ar: 'أذكار النوم', en: 'Sleep Adhkar', target: 1 },
   { id: 'sug_duha', ar: 'صلاة الضحى', en: 'Duha Prayer', target: 1 },
   { id: 'sug_witr', ar: 'صلاة الوتر', en: 'Witr Prayer', target: 1 },
@@ -60,8 +60,8 @@ window.HABIT_SUGGESTIONS = [
       },
       // Default setup matching spec section 2.3: 5 prayers + morning/evening/sleep adhkar = 8 habits
       habits: [
-        { id: 'sug_morning', nameAr: 'أذكار الصباح', nameEn: 'Morning Adhkar', type: 'suggested', target: 3, order: 10, active: true },
-        { id: 'sug_evening', nameAr: 'أذكار المساء', nameEn: 'Evening Adhkar', type: 'suggested', target: 3, order: 11, active: true },
+        { id: 'sug_morning', nameAr: 'أذكار الصباح', nameEn: 'Morning Adhkar', type: 'suggested', target: 1, order: 10, active: true },
+        { id: 'sug_evening', nameAr: 'أذكار المساء', nameEn: 'Evening Adhkar', type: 'suggested', target: 1, order: 11, active: true },
         { id: 'sug_sleep', nameAr: 'أذكار النوم', nameEn: 'Sleep Adhkar', type: 'suggested', target: 1, order: 12, active: true }
       ],
       // { 'YYYY-MM-DD': { [habitId]: { completed: boolean, count: number } } }
@@ -78,6 +78,18 @@ window.HABIT_SUGGESTIONS = [
   function normalizeState(parsed) {
     const base = defaultState();
     const d = parsed && typeof parsed === 'object' ? parsed : {};
+    // أذكار الصباح والمساء: تأشير إتمام واحد مثل الصلوات، لا عدّاد.
+    // ترحيل البيانات القديمة: الهدف 1، وأي يوم سُجّل فيه عدّ > 0 يبقى منجزاً.
+    const habits = (Array.isArray(d.habits) ? d.habits : base.habits).map(h =>
+      (h && (h.id === 'sug_morning' || h.id === 'sug_evening')) ? { ...h, target: 1 } : h);
+    const habitLogs = d.habit_logs && typeof d.habit_logs === 'object' ? d.habit_logs : {};
+    for (const day of Object.values(habitLogs)) {
+      if (!day || typeof day !== 'object') continue;
+      for (const id of ['sug_morning', 'sug_evening']) {
+        const e = day[id];
+        if (e && ((e.count || 0) > 0 || e.completed)) day[id] = { completed: true, count: 1 };
+      }
+    }
     return {
       settings: {
         ...base.settings,
@@ -85,8 +97,8 @@ window.HABIT_SUGGESTIONS = [
         offsets: { ...base.settings.offsets, ...(d.settings?.offsets || {}) },
         iqamah: { ...base.settings.iqamah, ...(d.settings?.iqamah || {}) }
       },
-      habits: Array.isArray(d.habits) ? d.habits : base.habits,
-      habit_logs: d.habit_logs && typeof d.habit_logs === 'object' ? d.habit_logs : {},
+      habits,
+      habit_logs: habitLogs,
       bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : [],
       recitation_sessions: Array.isArray(d.recitation_sessions) ? d.recitation_sessions : [],
       prayer_cache: d.prayer_cache && typeof d.prayer_cache === 'object' ? d.prayer_cache : {}
@@ -221,7 +233,7 @@ window.HABIT_SUGGESTIONS = [
         nameAr: (nameAr || nameEn || '').trim(),
         nameEn: (nameEn || nameAr || '').trim(),
         type: type || 'custom',
-        target: Math.max(1, Math.min(9999, Number(target) || 1)),
+        target: (newId === 'sug_morning' || newId === 'sug_evening') ? 1 : Math.max(1, Math.min(9999, Number(target) || 1)),
         order: Date.now(),
         active: true
       };
@@ -240,7 +252,7 @@ window.HABIT_SUGGESTIONS = [
         h.nameEn = name.trim();
         if (!h.nameAr || h.type === 'custom') h.nameAr = name.trim();
       }
-      h.target = Math.max(1, Math.min(9999, Number(target) || 1));
+      h.target = (id === 'sug_morning' || id === 'sug_evening') ? 1 : Math.max(1, Math.min(9999, Number(target) || 1));
       persist();
     },
 
