@@ -92,6 +92,50 @@
     return { source: 'offline', updatedAt: null };
   }
 
+  function getTimesForDate(date) {
+    const s = window.Store.settings;
+    const cache = window.Store.getPrayerCache(getPrayerCacheKey(date));
+    if (cache?.base) return window.PrayerEngine.applyOffsets(cache.base, s.offsets);
+    return window.PrayerEngine.getTimesOffline(date, s);
+  }
+
+  // Push everything the Android home-screen widgets need to native storage.
+  // No-op on the web (no AndroidBridge), so the PWA keeps working as before.
+  let widgetPushTimer = null;
+  function pushWidgetData() {
+    try {
+      if (!window.AndroidBridge || typeof window.AndroidBridge.updateWidgetData !== 'function') return;
+      const s = window.Store.settings;
+      const now = new Date();
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const stats = window.Store.getDayStats(window.fmtDateKey(now));
+      const hijri = (d) => {
+        try {
+          return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+        } catch { return ''; }
+      };
+      const payload = {
+        dateKey: window.fmtDateKey(now),
+        tomorrowDateKey: window.fmtDateKey(tomorrow),
+        today: getTimesForDate(now),
+        tomorrow: getTimesForDate(tomorrow),
+        city: getCityDisplay(),
+        lang: s.lang || 'ar',
+        iqamah: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, ...(s.iqamah || {}) },
+        progress: { done: stats.done, total: stats.total, pct: stats.pct, streak: window.Store.getStreak() },
+        lastPage: s.lastPage || 1,
+        hijri: hijri(now),
+        hijriTomorrow: hijri(tomorrow),
+        updatedAt: Date.now()
+      };
+      window.AndroidBridge.updateWidgetData(JSON.stringify(payload));
+    } catch { /* widgets are best-effort; never break the app */ }
+  }
+  function scheduleWidgetPush() {
+    clearTimeout(widgetPushTimer);
+    widgetPushTimer = setTimeout(pushWidgetData, 300);
+  }
+
   async function refreshPrayerTimes(forceToast = false) {
     const date = new Date();
     const s = window.Store.settings;
@@ -109,6 +153,7 @@
     }
     lastAutoRefreshKey = key;
     if (activeTab === 'home') renderHome();
+    scheduleWidgetPush();
     if (forceToast) showToast(t('timesUpdated'));
   }
 
@@ -1231,6 +1276,29 @@
         </div>
       </div>
 
+      <!-- Iqamah (used by Android home-screen widgets) -->
+      <div class="settings-group" style="margin-top:-6px;">
+        <div class="setting-row vertical">
+          <span class="setting-label">${esc(t('iqamahLabel'))}</span>
+          <div class="offset-grid">
+            ${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(pk => {
+              const v = Number(s.iqamah?.[pk] ?? { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 }[pk]);
+              return `
+                <div class="offset-item">
+                  <span>${esc(t(pk))}</span>
+                  <div class="stepper">
+                    <button type="button" data-iqamah-key="${pk}" data-iqamah-d="-1">−</button>
+                    <span class="tabular">${v}</span>
+                    <button type="button" data-iqamah-key="${pk}" data-iqamah-d="1">+</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <p class="setting-desc" style="margin-top:4px;">${esc(t('iqamahDesc'))}</p>
+        </div>
+      </div>
+
       <!-- Notifications -->
       <div class="settings-group-title">${esc(t('grpNotifications'))}</div>
       <div class="settings-group">
@@ -1376,6 +1444,15 @@
       curOffsets[pk] = Math.max(-60, Math.min(60, (Number(curOffsets[pk]) || 0) + delta));
       window.Store.updateSettings({ offsets: curOffsets });
       loadPrayerTimesSync();
+      renderSettings();
+    }));
+
+    $$('[data-iqamah-key]').forEach(btn => btn.addEventListener('click', () => {
+      const pk = btn.dataset.iqamahKey;
+      const delta = Number(btn.dataset.iqamahD);
+      const cur = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, ...(window.Store.settings.iqamah || {}) };
+      cur[pk] = Math.max(0, Math.min(90, (Number(cur[pk]) || 0) + delta));
+      window.Store.updateSettings({ iqamah: cur });
       renderSettings();
     }));
 
@@ -1552,6 +1629,17 @@
       else if (activeTab === 'history') renderHistory();
       else if (activeTab === 'settings') renderSettings();
     });
+
+    // Keep Android home-screen widgets in sync with any local change
+    // (habits, settings incl. iqamah, last Quran page, prayer cache).
+    window.addEventListener('ibadati:state-changed', scheduleWidgetPush);
+    window.addEventListener('ibadati:cloud-applied', scheduleWidgetPush);
+    // Deep link from a widget tap (native bridge dispatches this event).
+    window.addEventListener('ibadati:open-tab', (e) => {
+      const tab = e.detail;
+      if (['home', 'quran', 'history', 'settings'].includes(tab)) switchTab(tab);
+    });
+    scheduleWidgetPush();
 
     // Start live prayer countdown + auto refresh check
     countdownTimer = setInterval(checkScheduledRefreshAndAlerts, 1000);

@@ -50,6 +50,7 @@ window.HABIT_SUGGESTIONS = [
         tz: 3,
         method: 'UmmAlQura',
         offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+        iqamah: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 },
         showSunrise: true,
         notificationsEnabled: false,
         notifyBeforeMin: 10,
@@ -81,7 +82,8 @@ window.HABIT_SUGGESTIONS = [
       settings: {
         ...base.settings,
         ...(d.settings || {}),
-        offsets: { ...base.settings.offsets, ...(d.settings?.offsets || {}) }
+        offsets: { ...base.settings.offsets, ...(d.settings?.offsets || {}) },
+        iqamah: { ...base.settings.iqamah, ...(d.settings?.iqamah || {}) }
       },
       habits: Array.isArray(d.habits) ? d.habits : base.habits,
       habit_logs: d.habit_logs && typeof d.habit_logs === 'object' ? d.habit_logs : {},

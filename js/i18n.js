@@ -183,6 +183,8 @@ window.I18N = {
       Turkey: 'تركيا (ديانت)'
     },
     offsetsLabel: 'تعديل كل وقت بالدقائق (±)',
+    iqamahLabel: 'وقت الإقامة بعد الأذان (بالدقائق)',
+    iqamahDesc: 'تُستخدم في ويدجتات الشاشة الرئيسية: بعد الأذان يعرض الويدجت العدّ التنازلي للإقامة ثم يعود لموعد الصلاة التالية.',
     showSunriseLabel: 'إظهار وقت الشروق',
     autoRefreshNote: 'تُحدَّث المواقيت تلقائياً كل صباح الساعة 04:30 بتوقيت الرياض أو عند تغيير المدينة.',
 
@@ -392,6 +394,8 @@ window.I18N = {
       Turkey: 'Turkey (Diyanet)'
     },
     offsetsLabel: 'Adjust each time (minutes ±)',
+    iqamahLabel: 'Iqamah after adhan (minutes)',
+    iqamahDesc: 'Used by the home-screen widgets: after adhan the widget counts down to iqamah, then returns to the next prayer time.',
     showSunriseLabel: 'Show Sunrise time',
     autoRefreshNote: 'Prayer times refresh automatically every morning at 04:30 Riyadh time or when city changes.',
 
